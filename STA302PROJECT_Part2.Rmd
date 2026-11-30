@@ -28,22 +28,38 @@ ames <- droplevels(ames)
 
 # Relevel from very poor to average
 ames$Overall_Qual <- relevel(ames$Overall_Qual, ref = "Average")
+print(table(ames$Overall_Qual))
+
+# Merge the three smallest quality levels (Very_Poor = 4, Poor = 13, Fair = 40 houses)
+# into one level: too few houses to estimate a separate living-area slope reliably
+levels(ames$Overall_Qual)[levels(ames$Overall_Qual) %in% c("Very_Poor", "Poor", "Fair")] <- "Fair_or_Worse"
+print(table(ames$Overall_Qual))   # check: Fair_or_Worse = 57
 
 # Add transformed response values to the table
 ames$Log_Price <- log(ames$Sale_Price)
 ames$Price_0.2 <- ames$Sale_Price^0.2
+ames$Log_Lot <- log(ames$Lot_Area) 
 
-# Tiny neighbourhoods will show up as high-leverage points later (note as a limitation)
+# Test and train set split
+set.seed(302)   
+s <- sample(1:nrow(ames), round(nrow(ames) / 2), replace = F)
+train <- ames[s,]
+test <- ames[-s,]
+
+# Tiny neighbourhoods will show up as high-leverage points later (note as a limitation) !!!
 sort(table(ames$Neighborhood))
 nrow(ames)
 
+nrow(train) # 1462 
+nrow(test) # 1463
 ```
 
 
 ## 2) PROBLEMATIC OBSERVATIONS (Before Transformation)
 ```{r}
 model <- lm(Sale_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Lot_Area + Neighborhood +
-        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = ames) # Original Model
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train) # Original Model, with training data
+summary(model)
 
 n <- nobs(model)
 p <- length(coef(model)) - 1
@@ -111,24 +127,24 @@ out_and_lev <- intersect(outliers, leverage)
 cat("Outliers that are also leverage points:\n")
 out_and_lev
 
-knitr::kable(ames[out_and_dffits, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
+knitr::kable(train[out_and_dffits, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
              caption = "Houses that are both outliers and influential (DFFITS)") %>%
   kable_styling(full_width = FALSE)
 
 # Who are these houses?
-knitr::kable(ames[out_and_lev, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
+knitr::kable(train[out_and_lev, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
              caption = "Houses that are both outliers and leverage points") %>%
   kable_styling(full_width = FALSE)
 
 par(mfrow = c(1, 1))
-plot(fitted(model), ames$Sale_Price, pch = 16, cex = 0.5, col = "grey70",
+plot(fitted(model), train$Sale_Price, pch = 16, cex = 0.5, col = "grey70",
      main = "Response vs Fitted, problematic observations highlighted (original model)",
      xlab = "Fitted Sale_Price", ylab = "Sale_Price")
 abline(0, 1, lty = 2, lwd = 2)
 
-points(fitted(model)[leverage],  ames$Sale_Price[leverage],  col = "blue", pch = 1)
-points(fitted(model)[infl_cook], ames$Sale_Price[infl_cook], col = "orange", pch = 17)
-points(fitted(model)[outliers],  ames$Sale_Price[outliers],  col = "red", pch = 16)
+points(fitted(model)[leverage],  train$Sale_Price[leverage],  col = "blue", pch = 1)
+points(fitted(model)[infl_cook], train$Sale_Price[infl_cook], col = "orange", pch = 17)
+points(fitted(model)[outliers],  train$Sale_Price[outliers],  col = "red", pch = 16)
 
 legend("bottomright", legend = c("Leverage", "Influential (Cook's D)", "Outlier"),
        col = c("blue", "orange", "red"), pch = c(1, 17, 16), cex = 0.8)
@@ -177,11 +193,11 @@ resid_vs_pred <- function(model, data, title = "", file) {
 ## 4.1) CHOOSE WHICH TRANSFORMATION FOR RESPONSE (ln vs ^0.2)
 ````{r}
 model_orig <- lm(Sale_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Lot_Area + Neighborhood +
-        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = ames)
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
 model_log <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Lot_Area + Neighborhood +
-        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = ames)
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
 model_0.2 <- lm(Price_0.2 ~ Year_Built + Year_Remod_Add + Garage_Cars + Lot_Area + Neighborhood +
-        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = ames)
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
 
 sum_orig <- summary(model_orig)
 coefs <- coef(sum_orig)                      # the coefficient table as a matrix
@@ -200,50 +216,50 @@ diag_plots(model_orig, "original", "res_norm_plots_orig.png")
 diag_plots(model_log, "(ln)", "res_norm_plots_ln.png")
 diag_plots(model_0.2, "(^0.2)",  "res_norm_plots_0.2.png")
 
-resid_vs_pred(model_orig, ames, "original", "resid_vs_pred_orig.png")
-resid_vs_pred(model_log, ames, "(ln)", "resid_vs_pred_ln.png")
-resid_vs_pred(model_0.2,  ames, "(^0.2)","resid_vs_pred_0.2.png")
+resid_vs_pred(model_orig, train, "original", "resid_vs_pred_orig.png")
+resid_vs_pred(model_log, train, "(ln)", "resid_vs_pred_ln.png")
+resid_vs_pred(model_0.2,  train, "(^0.2)","resid_vs_pred_0.2.png")
 
 # Pairwise scatterplots manually for each numerical predictor
 par(mfrow = c(4, 3), mar = c(4, 4, 2, 1))
 
-plot(x = ames$Year_Built, y = ames$Year_Remod_Add,
+plot(x = train$Year_Built, y = train$Year_Remod_Add,
      main = "Year Remodelled vs Year Built",
      xlab = "Year_Built", ylab = "Year_Remod_Add")
 
-plot(x = ames$Year_Built, y = ames$Gr_Liv_Area,
+plot(x = train$Year_Built, y = train$Gr_Liv_Area,
      main = "Above Ground Living Area vs Year Built",
      xlab = "Year_Built", ylab = "Gr_Liv_Area")
 
-plot(x = ames$Year_Built, y = ames$Garage_Cars,
+plot(x = train$Year_Built, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Year Built",
      xlab = "Year_Built", ylab = "Garage_Cars")
 
-plot(x = ames$Year_Built, y = ames$Lot_Area,
+plot(x = train$Year_Built, y = train$Lot_Area,
      main = "Lot Area vs Year Built",
      xlab = "Year_Built", ylab = "Lot_Area")
 
-plot(x = ames$Year_Remod_Add, y = ames$Gr_Liv_Area,
+plot(x = train$Year_Remod_Add, y = train$Gr_Liv_Area,
      main = "Above Ground Living Area vs Year Remodelled",
      xlab = "Year_Remod_Add", ylab = "Gr_Liv_Area")
 
-plot(x = ames$Year_Remod_Add, y = ames$Garage_Cars,
+plot(x = train$Year_Remod_Add, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Year Remodelled",
      xlab = "Year_Remod_Add", ylab = "Garage_Cars")
 
-plot(x = ames$Year_Remod_Add, y = ames$Lot_Area,
+plot(x = train$Year_Remod_Add, y = train$Lot_Area,
      main = "Lot Area vs Year Remodelled",
      xlab = "Year_Remod_Add", ylab = "Lot_Area")
 
-plot(x = ames$Gr_Liv_Area, y = ames$Garage_Cars,
+plot(x = train$Gr_Liv_Area, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Above Ground Living Area",
      xlab = "Gr_Liv_Area", ylab = "Garage_Cars")
 
-plot(x = ames$Gr_Liv_Area, y = ames$Lot_Area,
+plot(x = train$Gr_Liv_Area, y = train$Lot_Area,
      main = "Lot Area vs Above Ground Living Area",
      xlab = "Gr_Liv_Area", ylab = "Lot_Area")
 
-plot(x = ames$Garage_Cars, y = ames$Lot_Area,
+plot(x = train$Garage_Cars, y = train$Lot_Area,
      pch = 16, cex = 0.5, col = rgb(0, 0, 0, 0.2),
      main = "Lot Area vs Car capacity in Garage",
      xlab = "Garage_Cars", ylab = "Lot_Area")
@@ -256,25 +272,25 @@ dev.off()
 ```{r}
 # How skewed are numerical predictors ?
 par(mfrow = c(2, 3))
-hist(ames$Year_Remod_Add,    main = "Year_Remod_Add",    xlab = "year")
-hist(ames$Year_Built,    main = "Year_Built",    xlab = "year")
-hist(ames$Lot_Area,    main = "Lot_Area",    xlab = "sq ft")
-hist(ames$Gr_Liv_Area, main = "Gr_Liv_Area", xlab = "sq ft")
-hist(log(ames$Lot_Area), main = "log(Lot_Area)", xlab = "log sq ft")
-hist(log(ames$Gr_Liv_Area), main = "log(Gr_Liv_Area)", xlab = "log sq ft")
+hist(train$Year_Remod_Add,    main = "Year_Remod_Add",    xlab = "year")
+hist(train$Year_Built,    main = "Year_Built",    xlab = "year")
+hist(train$Lot_Area,    main = "Lot_Area",    xlab = "sq ft")
+hist(train$Gr_Liv_Area, main = "Gr_Liv_Area", xlab = "sq ft")
+hist(log(train$Lot_Area), main = "log(Lot_Area)", xlab = "log sq ft")
+hist(log(train$Gr_Liv_Area), main = "log(Gr_Liv_Area)", xlab = "log sq ft")
 par(mfrow = c(1, 1))
 
 # Box-Cox on the skewed predictors 
 par(mfrow = c(1, 2))
-boxcox_lot <- boxCox(lm(Lot_Area ~ 1, data = ames), main = "Box-Cox: Lot_Area")
-boxcox_liv <- boxCox(lm(Gr_Liv_Area ~ 1, data = ames), main = "Box-Cox: Gr_Liv_Area")
+boxcox_lot <- boxCox(lm(Lot_Area ~ 1, data = train), main = "Box-Cox: Lot_Area")
+boxcox_liv <- boxCox(lm(Gr_Liv_Area ~ 1, data = train), main = "Box-Cox: Gr_Liv_Area")
 par(mfrow = c(1, 1))
 
 # Best lambda for each
 
 boxcox_lot$x[which.max(boxcox_lot$y)]
 # log transformation for Lot_Area justified as boxcox gives ~ 0.14
-ames$Log_Lot  <- log(ames$Lot_Area)
+train$Log_Lot  <- log(train$Lot_Area)
 
 boxcox_liv$x[which.max(boxcox_liv$y)]
 # Note: a transformation for Gr_Liv_Area isn't needed since the resid vs pred plot shows no curvature, or a funnel shape
@@ -288,14 +304,14 @@ par(mfrow = c(1, 2))
 
 model_log_lot <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot +
                       Neighborhood + Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area,
-                    data = ames)
+                    data = train)
 par(mfrow = c(1, 2))
 # Resid vs Lot_Area
-plot(ames$Lot_Area, resid(model_log), main = "Residuals vs Lot_Area",
+plot(train$Lot_Area, resid(model_log), main = "Residuals vs Lot_Area",
      xlab = "Lot_Area", ylab = "Residuals"); abline(h = 0, lty = 2)
 
 # Resid vs log(Lot_Area)
-plot(log(ames$Lot_Area), resid(model_log_lot), main = "Residuals vs log(Lot_Area)",
+plot(log(train$Lot_Area), resid(model_log_lot), main = "Residuals vs log(Lot_Area)",
      xlab = "log(Lot_Area)", ylab = "Residuals"); abline(h = 0, lty = 2)
 par(mfrow = c(1, 1))
 # In residuals vs. log(Lot_Area), points are no longer bunched at the left with a few far-out leverage points
@@ -309,26 +325,26 @@ all_preds <- c(numerical_preds, "Overall_Qual", "Neighborhood", "Bldg_Type", "Ce
 
 vif_value <- function(pred) {
   others <- setdiff(all_preds, pred)                     
-  r2 <- summary(lm(reformulate(others, response = pred), data = ames))$r.squared
+  r2 <- summary(lm(reformulate(others, response = pred), data = train))$r.squared
   1 / (1 - r2)
 }
 
-vif_value("Year_Built") # > 5 (5.76)
-vif_value("Year_Remod_Add") # < 5 (2.05)
-vif_value("Gr_Liv_Area") # < 5 (2.18)
-vif_value("Garage_Cars") # < 5 (2.08)
-vif_value("Log_Lot") # < 5 (3.09)
+vif_value("Year_Built") # > 5 (6.27)
+vif_value("Year_Remod_Add") # < 5 (2.11)
+vif_value("Gr_Liv_Area") # < 5 (2.15)
+vif_value("Garage_Cars") # < 5 (2.12)
+vif_value("Log_Lot") # < 5 (3.02)
 
 ```
 
 ## 6) MANUAL MODEL SELECTION (Partial F-test)
 ```{r}
 model_full  <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot + Neighborhood +
-        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = ames)
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
 
 # No Year_Remod_Add
 model_noRem <- lm(Log_Price ~ Year_Built + Garage_Cars + Log_Lot + Neighborhood +
-        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = ames)
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
 
 cat("Anova test for Year_Remod_Add\n")
 print(anova(model_noRem, model_full)) # Pr(>F) very small (<2.2e-16), so keep it. 
@@ -336,23 +352,31 @@ print(anova(model_noRem, model_full)) # Pr(>F) very small (<2.2e-16), so keep it
 
 # No Year_Built
 model_noBlt <- lm(Log_Price ~ Year_Remod_Add + Garage_Cars + Log_Lot + Neighborhood +
-        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = ames)
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
 
 cat("Anova test for the Year_Built\n")
 print(anova(model_noBlt, model_full)) # Pr(>F) very small (<2.2e-16), so keep it. 
 
+# No Neighborhood
+model_noNghbrhd <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot +
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
+
+cat("Anova test for the Neighborhood\n")
+print(anova(model_noNghbrhd, model_full)) # Pr(>F) very small (<2.2e-16), so keep it
+
 
 # No Interaction Term
 model_noInt <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot + Neighborhood +
-                    Bldg_Type + Central_Air + Overall_Qual + Gr_Liv_Area, data = ames)
+                    Bldg_Type + Central_Air + Overall_Qual + Gr_Liv_Area, data = train)
 
 # KEY TEST FOR THE RESEARCH QUESTION: does the living-area slope differ by quality?
 cat("Anova test for the interaction term\n")
-print(anova(model_noInt, model_full)) # p = 8.3e-05 (Df = 9), so keep it
+print(anova(model_noInt, model_full)) # p < 0.0005603 -> interaction significant, keep it
 
 # For other predictors, no need to run partial f-tests since it would count as p-hacking, also it is supported by literature in our proposal.
 # Year_Built had a VIF > 5, so justified 
 # Year_Remod_Add has multicollinearity with Year_Built, so justified
+# Neighborhood has 27 coefficients, so a partial F-test checked whether it justifies this complexity (overfitting concern, Module 10), so justified
 # Interaction term is the key test bc of the research question, so justified
 ```
 
@@ -396,53 +420,53 @@ resid_vs_pred_final <- function(model, data, title = "", file) {
 ## 7.b) PLOTS FOR FINAL MODEL
 ````{r}
 model_final  <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot + Neighborhood +
-        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = ames)
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
 summary(model_final)
 
 diag_plots_final(model_final, "(final)", "res_norm_plots_final.png")
 
-resid_vs_pred_final(model_final,  ames, "(final)","resid_vs_pred_final.png")
+resid_vs_pred_final(model_final,  train, "(final)","resid_vs_pred_final.png")
 
 # Pairwise scatterplots manually for each numerical predictor
 par(mfrow = c(4, 3), mar = c(4, 4, 2, 1))
 
-plot(x = ames$Year_Built, y = ames$Year_Remod_Add,
+plot(x = train$Year_Built, y = train$Year_Remod_Add,
      main = "Year Remodelled vs Year Built",
      xlab = "Year_Built", ylab = "Year_Remod_Add")
 
-plot(x = ames$Year_Built, y = ames$Gr_Liv_Area,
+plot(x = train$Year_Built, y = train$Gr_Liv_Area,
      main = "Above Ground Living Area vs Year Built",
      xlab = "Year_Built", ylab = "Gr_Liv_Area")
 
-plot(x = ames$Year_Built, y = ames$Garage_Cars,
+plot(x = train$Year_Built, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Year Built",
      xlab = "Year_Built", ylab = "Garage_Cars")
 
-plot(x = ames$Year_Built, y = ames$Log_Lot,
+plot(x = train$Year_Built, y = train$Log_Lot,
      main = "log(Lot Area) vs Year Built",
      xlab = "Year_Built", ylab = "Log_Lot")
 
-plot(x = ames$Year_Remod_Add, y = ames$Gr_Liv_Area,
+plot(x = train$Year_Remod_Add, y = train$Gr_Liv_Area,
      main = "Above Ground Living Area vs Year Remodelled",
      xlab = "Year_Remod_Add", ylab = "Gr_Liv_Area")
 
-plot(x = ames$Year_Remod_Add, y = ames$Garage_Cars,
+plot(x = train$Year_Remod_Add, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Year Remodelled",
      xlab = "Year_Remod_Add", ylab = "Garage_Cars")
 
-plot(x = ames$Year_Remod_Add, y = ames$Log_Lot,
+plot(x = train$Year_Remod_Add, y = train$Log_Lot,
      main = "log(Lot Area) vs Year Remodelled",
      xlab = "Year_Remod_Add", ylab = "Log_Lot")
 
-plot(x = ames$Gr_Liv_Area, y = ames$Garage_Cars,
+plot(x = train$Gr_Liv_Area, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Above Ground Living Area",
      xlab = "Gr_Liv_Area", ylab = "Garage_Cars")
 
-plot(x = ames$Gr_Liv_Area, y = ames$Log_Lot,
+plot(x = train$Gr_Liv_Area, y = train$Log_Lot,
      main = "log(Lot Area) vs Above Ground Living Area",
      xlab = "Gr_Liv_Area", ylab = "Log_Lot")
 
-plot(x = ames$Garage_Cars, y = ames$Log_Lot,
+plot(x = train$Garage_Cars, y = train$Log_Lot,
      pch = 16, cex = 0.5, col = rgb(0, 0, 0, 0.2),
      main = "log(Lot Area) vs Car capacity in Garage",
      xlab = "Garage_Cars", ylab = "Log_Lot")
@@ -555,41 +579,41 @@ out_and_lev <- intersect(outliers, leverage)
 cat("Outliers that are also leverage points:\n")
 out_and_lev
 
-knitr::kable(ames[out_and_dffits, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
+knitr::kable(train[out_and_dffits, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
              caption = "Houses that are both outliers and influential (DFFITS)") %>%
   kable_styling(full_width = FALSE)
 
 # Who are these houses?
-knitr::kable(ames[out_and_lev, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
+knitr::kable(train[out_and_lev, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
              caption = "Houses that are both outliers and leverage points") %>%
   kable_styling(full_width = FALSE)
 
 par(mfrow = c(1, 1))
-plot(fitted(model_final), ames$Log_Price, pch = 16, cex = 0.5, col = "grey70",
-     main = "Response vs Fitted, problematic observations highlighted (final model)",
+plot(fitted(model_final), train$Log_Price, pch = 16, cex = 0.5, col = "grey70",
+     main = "Response vs Fitted, problematic observations highlighted (final model, training set)",
      xlab = "Fitted ln(Sale_Price)", ylab = "ln(Sale_Price)")
 abline(0, 1, lty = 2, lwd = 2)
 
-points(fitted(model_final)[leverage],  ames$Log_Price[leverage],  col = "blue", pch = 1)
-points(fitted(model_final)[infl_cook], ames$Log_Price[infl_cook], col = "orange", pch = 17)
-points(fitted(model_final)[outliers],  ames$Log_Price[outliers],  col = "red", pch = 16)
+points(fitted(model_final)[leverage],  train$Log_Price[leverage],  col = "blue", pch = 1)
+points(fitted(model_final)[infl_cook], train$Log_Price[infl_cook], col = "orange", pch = 17)
+points(fitted(model_final)[outliers],  train$Log_Price[outliers],  col = "red", pch = 16)
 
 legend("bottomright", legend = c("Leverage", "Influential (Cook's D)", "Outlier"),
        col = c("blue", "orange", "red"), pch = c(1, 17, 16), cex = 0.8)
-dev.copy(png, "response_vs_fitted_problematic_final.png", width = 3600, height = 2700, res = 250)
+dev.copy(png, "response_vs_fitted_problematic_final_train.png", width = 3600, height = 2700, res = 250)
 dev.off()
 ```
 
 ## 9) ANSWER THE RESEARCH QUESTION: living-area slope for each quality level
 ```{r}
 # ORIGINAL MODEL
-ggplot(ames, aes(x = Gr_Liv_Area, y = Sale_Price, colour = Overall_Qual)) +
+ggplot(train, aes(x = Gr_Liv_Area, y = Sale_Price, colour = Overall_Qual)) +
   geom_point(alpha = 0.15, size = 0.6) +
   geom_smooth(method = "lm", se = FALSE, linewidth = 0.9) +
   labs(x = "Above-ground living area (sq ft)", y = "Sale price", colour = "Overall quality")
 
 # LOG SCALE (descriptive, other predictors not accounted)
-ggplot(ames, aes(x = Gr_Liv_Area, y = Log_Price, colour = Overall_Qual)) +
+ggplot(train, aes(x = Gr_Liv_Area, y = Log_Price, colour = Overall_Qual)) +
   geom_point(alpha = 0.15, size = 0.6) +
   geom_smooth(method = "lm", se = FALSE, linewidth = 0.9) +
   labs(x = "Above-ground living area (sq ft)", y = "ln(Sale price)", colour = "Overall quality")
@@ -597,7 +621,7 @@ ggplot(ames, aes(x = Gr_Liv_Area, y = Log_Price, colour = Overall_Qual)) +
 # SLOPE OF LIVING AREA FOR EACH QUALITY LEVEL (from the final model)
 model_slopes <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot +
                      Neighborhood + Bldg_Type + Central_Air +
-                     Overall_Qual + Overall_Qual:Gr_Liv_Area, data = ames)
+                     Overall_Qual + Overall_Qual:Gr_Liv_Area, data = train)
 
 # Pull out the living-area slope for each quality level, with 95% CIs
 slopes <- coef(model_slopes)[grep(":Gr_Liv_Area", names(coef(model_slopes)))]
@@ -612,4 +636,142 @@ knitr::kable(round(slope_table, 2),
              caption = "Estimated % change in sale price per extra 100 sq ft, by overall quality (final model)") %>%
   kable_styling(full_width = FALSE)
 ```
+## 10) MODEL VALIDATION (Module 10) 
+```{r}
+model_test <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot + Neighborhood +
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = test)
+summary(model_test)
 
+# VIF CALCULATION FOR TEST SET
+# VIF = 1 / (1 - R^2_j) for each numeric predictor.
+numerical_preds <- c("Year_Built", "Year_Remod_Add", "Gr_Liv_Area", "Garage_Cars", "Log_Lot")
+all_preds <- c(numerical_preds, "Overall_Qual", "Neighborhood", "Bldg_Type", "Central_Air")
+
+vif_value <- function(pred) {
+  others <- setdiff(all_preds, pred)                     
+  r2 <- summary(lm(reformulate(others, response = pred), data = test))$r.squared
+  1 / (1 - r2)
+}
+
+vif_value("Year_Built") # > 5 (5.67)
+vif_value("Year_Remod_Add") # < 5 (2.03)
+vif_value("Gr_Liv_Area") # < 5 (2.66)
+vif_value("Garage_Cars") # < 5 (2.15)
+vif_value("Log_Lot") # < 5 (3.30)
+
+valid_table <- data.frame(
+  Measure  = c("Significant coefficients",
+               "Adjusted R²",
+               # "Estimates within 2 SE",
+               "VIF: Year_Built",
+               "VIF: Year_Remod_Add",
+               "VIF: Gr_Liv_Area",
+               "VIF: Garage_Cars",
+               "VIF: Log_Lot"),
+  Training = c("23", "0.8822",  "6.27", "2.11", "2.15", "2.12", "3.02"),
+  Test     = c("30", "0.8830",  "5.67", "2.03", "2.66", "2.15", "3.30")
+)
+
+knitr::kable(valid_table, align = "lrr",
+             caption = "Model validation: training vs test set") %>%
+  kable_styling(full_width = FALSE)
+```
+
+## 10.a) CHECK ASSUMPTIONS
+```{r}
+diag_plots(model_test, "", "res_norm_plots_test.png")
+resid_vs_pred(model_test, test, "", "resid_vs_pred_test.png")
+```
+
+## 10.b) CHECK PROBLEMATIC OBSERVATIONS
+```{r}
+n <- nobs(model_test)
+p <- length(coef(model_test)) - 1
+
+# leverage cutoff
+hcut <- 2 * (p + 1) / n
+
+# outlier cutoff
+rcut <- 4
+
+# cook's distance cutoff
+cookcut <- qf(0.5, p + 1, n - p - 1)
+
+# dffits cutoff
+fitcut <- 2 * sqrt((p + 1) / n)
+
+# dfbetas cutoff
+betacut <- 2 / sqrt(n)
+
+# leverage statistic
+h_ii <- hatvalues(model_test)
+
+# standardized residuals
+r_i <- rstandard(model_test)
+
+# cook's distance
+D_i <- cooks.distance(model_test)
+
+# dffits
+dffits_i <- dffits(model_test)
+
+# dfbetas (one column per coefficient)
+dfbetas_i <- dfbetas(model_test)
+
+# which observations are leverage points?
+leverage <- which(h_ii > hcut)
+
+# which observations are regression outliers?
+outliers <- which(r_i > rcut | r_i < -rcut)
+
+# which observations are influential by cook's distance?
+infl_cook <- which(D_i > cookcut)
+
+# which observations are influential by dffits?
+infl_dffits <- which(abs(dffits_i) > fitcut)
+
+# How many of each?
+cat("Num of leverage points:\n")
+length(leverage)
+cat("Num of outliers:\n")
+length(outliers)
+cat("Num of influential points by cook's distance:\n")
+length(infl_cook)
+cat("Num of influential point by dffits:\n")
+length(infl_dffits)
+
+# Problematic in more than one way:
+# outliers that are also influential by dffits
+out_and_dffits <- intersect(outliers, infl_dffits)
+cat("Outliers that are also influential by dffits:\n")
+out_and_dffits
+
+# outliers that are also leverage points
+out_and_lev <- intersect(outliers, leverage)
+cat("Outliers that are also leverage points:\n")
+out_and_lev
+
+knitr::kable(test[out_and_dffits, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
+             caption = "Houses that are both outliers and influential (DFFITS)") %>%
+  kable_styling(full_width = FALSE)
+
+# Who are these houses?
+knitr::kable(test[out_and_lev, c("Sale_Price", "Gr_Liv_Area", "Overall_Qual", "Neighborhood", "Sale_Condition")],
+             caption = "Houses that are both outliers and leverage points") %>%
+  kable_styling(full_width = FALSE)
+
+par(mfrow = c(1, 1))
+plot(fitted(model_test), test$Log_Price, pch = 16, cex = 0.5, col = "grey70",
+     main = "Response vs Fitted, problematic observations highlighted (final model, test set)",
+     xlab = "Fitted ln(Sale_Price)", ylab = "ln(Sale_Price)")
+abline(0, 1, lty = 2, lwd = 2)
+
+points(fitted(model_test)[leverage],  test$Log_Price[leverage],  col = "blue", pch = 1)
+points(fitted(model_test)[infl_cook], test$Log_Price[infl_cook], col = "orange", pch = 17)
+points(fitted(model_test)[outliers],  test$Log_Price[outliers],  col = "red", pch = 16)
+
+legend("bottomright", legend = c("Leverage", "Influential (Cook's D)", "Outlier"),
+       col = c("blue", "orange", "red"), pch = c(1, 17, 16), cex = 0.8)
+dev.copy(png, "response_vs_fitted_problematic_final_test.png", width = 3600, height = 2700, res = 250)
+dev.off()
+```
