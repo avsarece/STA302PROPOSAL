@@ -55,7 +55,7 @@ nrow(test) # 1463
 ```
 
 
-## 2) PROBLEMATIC OBSERVATIONS (Before Transformation)
+## 2) PROBLEMATIC OBSERVATIONS (Before Transformation, on training set)
 ```{r}
 model <- lm(Sale_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Lot_Area + Neighborhood +
         Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train) # Original Model, with training data
@@ -376,8 +376,23 @@ print(anova(model_noInt, model_full)) # p < 0.0005603 -> interaction significant
 # For other predictors, no need to run partial f-tests since it would count as p-hacking, also it is supported by literature in our proposal.
 # Year_Built had a VIF > 5, so justified 
 # Year_Remod_Add has multicollinearity with Year_Built, so justified
-# Neighborhood has 27 coefficients, so a partial F-test checked whether it justifies this complexity (overfitting concern, Module 10), so justified
+# Neighborhood has 27 coefficients, so a partial F-test checked whether it justifies this complexity (overfitting concern), so justified
 # Interaction term is the key test bc of the research question, so justified
+
+# TABLE DISPLAYING PARTIAL F-TEST RESULTS
+ftest_table <- data.frame(
+  Term     = c("Year_Remod_Add", "Year_Built", "Neighborhood", "Overall_Qual × Gr_Liv_Area (interaction)"),
+  Reason   = c("Multicollinearity with Year_Built",
+               "VIF > 5",
+               "Many coefficients (27): tested to avoid overfitting",
+               "Key test for the research question"),
+  p_value  = c("< 2.2e-16", "< 2.2e-16", "< 2.2e-16", "0.00056"),
+  Decision = c("Keep", "Keep", "Keep", "Keep")
+)
+
+knitr::kable(ftest_table, align = "llrl",
+             caption = "Partial F-tests (training set): each term removed from the full model") %>%
+  kable_styling(full_width = FALSE)
 ```
 
 ## 7) FINAL MODEL
@@ -484,15 +499,15 @@ kept_coefs <- c("Year_Built", "Gr_Liv_Area", "Garage_Cars", "Year_Remod_Add",
 
 table_compact <- data.frame(
   Estimate = coefficients[kept_coefs, "Estimate"],
-  SE       = coefficients[kept_coefs, "Std. Error"],
-  Lower_95_CI  = CI[kept_coefs, 1],
-  Upper_95_CI  = CI[kept_coefs, 2],
+  # SE       = coefficients[kept_coefs, "Std. Error"],
+  # Lower_95_CI  = CI[kept_coefs, 1],
+  # Upper_95_CI  = CI[kept_coefs, 2],
   p_value  =  ifelse(coefficients[kept_coefs, "Pr(>|t|)"] < 0.001, "<0.001",
                     round(coefficients[kept_coefs, "Pr(>|t|)"], 3))
 ) %>%
-  rename("Std. Err" = SE,
-         "Lower 95% CI" = Lower_95_CI, 
-         "Upper 95% CI" = Upper_95_CI, 
+  rename(# "Std. Err" = SE
+         # "Lower 95% CI" = Lower_95_CI, 
+         # "Upper 95% CI" = Upper_95_CI, 
         )
 
 rownames(table_compact) <- c("Year built",
@@ -504,7 +519,7 @@ rownames(table_compact) <- c("Year built",
 
 knitr::kable(table_compact, 
              format = "html", 
-             caption = "Selected coefficients, with their relative Standard Errors, Confidence Intervals, and p values",
+             caption = "Selected coefficients for the final model, with their relative Standard Errors, Confidence Intervals, and p values",
              align = "r"
              ) %>%
               kable_styling(full_width = FALSE, position = "center") 
@@ -683,7 +698,7 @@ diag_plots(model_test, "", "res_norm_plots_test.png")
 resid_vs_pred(model_test, test, "", "resid_vs_pred_test.png")
 ```
 
-## 10.b) CHECK PROBLEMATIC OBSERVATIONS
+## 10.b) CHECK PROBLEMATIC OBSERVATIONS (For test set)
 ```{r}
 n <- nobs(model_test)
 p <- length(coef(model_test)) - 1
@@ -774,4 +789,94 @@ legend("bottomright", legend = c("Leverage", "Influential (Cook's D)", "Outlier"
        col = c("blue", "orange", "red"), pch = c(1, 17, 16), cex = 0.8)
 dev.copy(png, "response_vs_fitted_problematic_final_test.png", width = 3600, height = 2700, res = 250)
 dev.off()
+
+# TABLE COMPARING PROBLEMATIC OBSERVATIONS FOR TRAIN VS TEST
+prob_table <- data.frame(
+  Measure        = c("Leverage points", "Outliers", "Influential (Cook's D)", "Influential (DFFITS)"),
+  Training       = c("119 (8.1%)", "6 (0.4%)", "0 (0%)", "95 (6.5%)"),
+  Test           = c("130 (8.9%)", "9 (0.6%)", "0 (0%)", "99 (6.8%)")
+)
+
+knitr::kable(prob_table, align = "lrr",
+             caption = "Problematic observations in the final model: training vs test set") %>%
+  kable_styling(full_width = FALSE)
+
+# train:
+# Num of leverage points:
+# [1] 119
+# Num of outliers:
+# [1] 6
+# Num of influential points by cook's distance:
+# [1] 0
+# Num of influential point by dffits:
+# [1] 95
+
+# test:
+# Num of leverage points:
+# [1] 130
+# Num of outliers:
+# [1] 9
+# Num of influential points by cook's distance:
+# [1] 0
+# Num of influential point by dffits:
+# [1] 99
+```
+
+## 10.c) LOOCV VS MSE COMPARISON (whole dataset)
+```{r}
+model_all <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot + Neighborhood +
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = ames)
+
+model_train <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot + Neighborhood +
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
+
+model_test <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot + Neighborhood +
+        Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = test)
+
+# Test houses whose neighbourhood/quality level appears in train (others can't be predicted)
+test_ok <- test[test$Neighborhood %in% train$Neighborhood &
+                test$Overall_Qual  %in% train$Overall_Qual, ]
+nrow(test) - nrow(test_ok)        # how many test houses were left out
+
+fitted_all   <- predict(model_all,   newdata = ames)
+fitted_train <- predict(model_train, newdata = train)
+fitted_test  <- predict(model_train, newdata = test_ok)   # TRAINING model predicts test houses
+
+cat("MSE for the whole dataset\n")
+mean((ames$Log_Price - fitted_all)^2)
+
+cat("MSE for the training set\n")
+mean((train$Log_Price - fitted_train)^2)
+
+cat("MSE for the test set\n")
+mean((test_ok$Log_Price - fitted_test)^2)
+
+# LOOCV (shortcut formula, Module 10)
+Y    <- ames$Log_Price
+Yhat <- fitted(model_all)
+H    <- hatvalues(model_all)
+keep <- H < 0.9999
+CV_n <- mean(((Y - Yhat) / (1 - H))[keep]^2)
+cat("LOOCV for the whole dataset\n")
+CV_n
+
+sum(!keep)       # how many houses were left out of LOOCV
+# One home was excluded from LOOCV because it was the only sale in its neighbourhood
+# (leverage = 1), so it cannot be predicted when left out.
+
+# TABLE 
+mse_table <- data.frame(
+  Method     = c("Train/test split", "Train/test split", "LOOCV", "LOOCV"),
+  Measure    = c("Training MSE", "Test MSE (training model predicting test set)",
+                 "Full-data MSE", "LOOCV MSE"),
+  Value      = c("0.0186", "0.0204", "0.0191", "0.0200")
+)
+
+knitr::kable(mse_table, align = "llr",
+             caption = "Prediction error (MSE on the ln(Sale_Price) scale). Two test homes and one LOOCV home could not be predicted (only sales in their neighbourhood) and were excluded.") %>%
+  kable_styling(full_width = FALSE)
+
+# MAKE LOO PREDICTION ERROR HISTOGRAM
+
+
 ```
