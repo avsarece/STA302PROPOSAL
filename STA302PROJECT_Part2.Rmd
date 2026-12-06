@@ -155,20 +155,24 @@ dev.off()
 
 ## 3) HELPER FUNCTION PLOTS
 ```{r}
-predictors <- c("Year_Built", "Year_Remod_Add", "Gr_Liv_Area", "Garage_Cars", "Lot_Area",
-                "Overall_Qual", "Neighborhood", "Bldg_Type", "Central_Air")
+pt_col   <- adjustcolor("#1F4E8C", alpha.f = 0.5)
+line_col <- "#0A1E3C"
+
+predictors <- c("Year_Built", "Year_Remod_Add", "Gr_Liv_Area", "Lot_Area")
+# predictors <- c("Year_Built", "Year_Remod_Add", "Gr_Liv_Area", "Garage_Cars", "Lot_Area",
+                # "Overall_Qual", "Neighborhood", "Bldg_Type", "Central_Air")
 
 # Gives residuals vs fitted, normal Q-Q, and response vs fitted
 diag_plots <- function(model, title = "", file) {
   r <- resid(model)
   f <- fitted(model)
   y <- model.response(model.frame(model))
-  par(mfrow = c(1, 3))
-  plot(f, r, main = paste("Residuals vs Fitted", title), xlab = "Fitted", ylab = "Residuals")
-  abline(h = 0, lty = 2)
-  qqnorm(r, main = paste("Normal Q-Q", title)); qqline(r)
-  plot(f, y, main = paste("Response vs Fitted", title), xlab = "Fitted", ylab = "Response")
-  abline(0, 1, lty = 2); lines(lowess(f, y), col = "red", lwd = 2)
+  par(mfrow = c(1, 3), bg = "#FFFFFF")
+  plot(f, r, main = paste("Residuals vs Fitted", title), xlab = "Fitted", ylab = "Residuals", pch = 16, col = pt_col)
+  abline(h = 0, lty = 2, col = line_col)
+  qqnorm(r, main = paste("Normal Q-Q", title), pch = 16, col = pt_col); qqline(r, col = line_col)
+  plot(f, y, main = paste("Response vs Fitted", title), xlab = "Fitted", ylab = "Response", pch = 16, col = pt_col)
+  abline(0, 1, lty = 2); lines(lowess(f, y), col = line_col, lwd = 2)
   par(mfrow = c(1, 1))
   dev.copy(png,file, width = 3000, height = 1100, res = 200)
   dev.off()
@@ -177,10 +181,10 @@ diag_plots <- function(model, title = "", file) {
 # Gives residuals vs each predictor
 resid_vs_pred <- function(model, data, title = "", file) {
   r <- resid(model)
-  par(mfrow = c(3, 3))
+    par(mfrow = c(2, 2), bg = "#FFFFFF") # DONT FORGET TO CHANGE AFTER
   for (v in predictors) {
-    plot(data[[v]], r, main = paste("Residuals vs", v, title), xlab = v, ylab = "Residuals")
-    abline(h = 0, lty = 2)
+    plot(data[[v]], r, main = paste("Residuals vs", v, title), xlab = v, ylab = "Residuals", pch = 16, col = pt_col)
+    abline(h = 0, lty = 2, col = line_col)
   }
   par(mfrow = c(1, 1))
   dev.copy(png, file, width = 3000, height = 3000, res = 200)
@@ -216,53 +220,53 @@ diag_plots(model_orig, "original", "res_norm_plots_orig.png")
 diag_plots(model_log, "(ln)", "res_norm_plots_ln.png")
 diag_plots(model_0.2, "(^0.2)",  "res_norm_plots_0.2.png")
 
-resid_vs_pred(model_orig, train, "original", "resid_vs_pred_orig.png")
+resid_vs_pred(model_orig, train, "(original model)", "resid_vs_pred_orig.png")
 resid_vs_pred(model_log, train, "(ln)", "resid_vs_pred_ln.png")
 resid_vs_pred(model_0.2,  train, "(^0.2)","resid_vs_pred_0.2.png")
 
 # Pairwise scatterplots manually for each numerical predictor
-par(mfrow = c(4, 3), mar = c(4, 4, 2, 1))
+par(mfrow = c(4, 3), mar = c(4, 4, 2, 1) , bg = "#FFFFFF")
 
 plot(x = train$Year_Built, y = train$Year_Remod_Add,
      main = "Year Remodelled vs Year Built",
-     xlab = "Year_Built", ylab = "Year_Remod_Add")
+     xlab = "Year_Built", ylab = "Year_Remod_Add", pch = 16, col = pt_col)
 
 plot(x = train$Year_Built, y = train$Gr_Liv_Area,
      main = "Above Ground Living Area vs Year Built",
-     xlab = "Year_Built", ylab = "Gr_Liv_Area")
+     xlab = "Year_Built", ylab = "Gr_Liv_Area", pch = 16, col = pt_col)
 
 plot(x = train$Year_Built, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Year Built",
-     xlab = "Year_Built", ylab = "Garage_Cars")
+     xlab = "Year_Built", ylab = "Garage_Cars", pch = 16, col = pt_col)
 
 plot(x = train$Year_Built, y = train$Lot_Area,
      main = "Lot Area vs Year Built",
-     xlab = "Year_Built", ylab = "Lot_Area")
+     xlab = "Year_Built", ylab = "Lot_Area", pch = 16, col = pt_col)
 
 plot(x = train$Year_Remod_Add, y = train$Gr_Liv_Area,
      main = "Above Ground Living Area vs Year Remodelled",
-     xlab = "Year_Remod_Add", ylab = "Gr_Liv_Area")
+     xlab = "Year_Remod_Add", ylab = "Gr_Liv_Area", pch = 16, col = pt_col)
 
 plot(x = train$Year_Remod_Add, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Year Remodelled",
-     xlab = "Year_Remod_Add", ylab = "Garage_Cars")
+     xlab = "Year_Remod_Add", ylab = "Garage_Cars", pch = 16, col = pt_col)
 
 plot(x = train$Year_Remod_Add, y = train$Lot_Area,
      main = "Lot Area vs Year Remodelled",
-     xlab = "Year_Remod_Add", ylab = "Lot_Area")
+     xlab = "Year_Remod_Add", ylab = "Lot_Area", pch = 16, col = pt_col)
 
 plot(x = train$Gr_Liv_Area, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Above Ground Living Area",
-     xlab = "Gr_Liv_Area", ylab = "Garage_Cars")
+     xlab = "Gr_Liv_Area", ylab = "Garage_Cars", pch = 16, col = pt_col)
 
 plot(x = train$Gr_Liv_Area, y = train$Lot_Area,
      main = "Lot Area vs Above Ground Living Area",
-     xlab = "Gr_Liv_Area", ylab = "Lot_Area")
+     xlab = "Gr_Liv_Area", ylab = "Lot_Area", pch = 16, col = pt_col)
 
 plot(x = train$Garage_Cars, y = train$Lot_Area,
-     pch = 16, cex = 0.5, col = rgb(0, 0, 0, 0.2),
+     # pch = 16, cex = 0.5, col = rgb(0, 0, 0, 0.2),
      main = "Lot Area vs Car capacity in Garage",
-     xlab = "Garage_Cars", ylab = "Lot_Area")
+     xlab = "Garage_Cars", ylab = "Lot_Area", pch = 16, col = pt_col)
 dev.copy(png, "conditional_mean_predictor_original.png", width = 3600, height = 2700, res = 250)
 dev.off() 
 
@@ -299,20 +303,19 @@ boxcox_liv$x[which.max(boxcox_liv$y)]
 
 ## 4.2.a) LOG LOT AREA
 ```{r}
-
-par(mfrow = c(1, 2))
+par(mfrow = c(1, 2), bg = "#FFFFFF")
 
 model_log_lot <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot +
                       Neighborhood + Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area,
                     data = train)
-par(mfrow = c(1, 2))
+par(mfrow = c(1, 2), bg = "#FFFFFF", mgp = c(2, 0.7, 0), mar = c(3.5, 3.5, 3, 1))
 # Resid vs Lot_Area
 plot(train$Lot_Area, resid(model_log), main = "Residuals vs Lot_Area",
-     xlab = "Lot_Area", ylab = "Residuals"); abline(h = 0, lty = 2)
+     xlab = "Lot_Area", ylab = "Residuals", pch = 16, col = pt_col); abline(h = 0, lty = 2, col = line_col)
 
 # Resid vs log(Lot_Area)
 plot(log(train$Lot_Area), resid(model_log_lot), main = "Residuals vs log(Lot_Area)",
-     xlab = "log(Lot_Area)", ylab = "Residuals"); abline(h = 0, lty = 2)
+     xlab = "log(Lot_Area)", ylab = "Residuals", pch = 16, col = pt_col); abline(h = 0, lty = 2, col = line_col)
 par(mfrow = c(1, 1))
 # In residuals vs. log(Lot_Area), points are no longer bunched at the left with a few far-out leverage points
 ```
@@ -399,35 +402,37 @@ knitr::kable(ftest_table, align = "llrl",
 
 ## 7.a) HELPERS
 ```{r}
-predictors <- c("Year_Built", "Year_Remod_Add", "Gr_Liv_Area", "Garage_Cars", "Log_Lot",
-                "Overall_Qual", "Neighborhood", "Bldg_Type", "Central_Air")
+predictors_final <- c("Year_Built", "Year_Remod_Add", "Gr_Liv_Area", "Log_Lot")
+
+# predictors_final <- c("Year_Built", "Year_Remod_Add", "Gr_Liv_Area", "Garage_Cars", "Log_Lot",
+                # "Overall_Qual", "Neighborhood", "Bldg_Type", "Central_Air")
 
 # Gives residuals vs fitted, normal Q-Q, and response vs fitted
 diag_plots_final <- function(model, title = "", file) {
   r <- resid(model)
   f <- fitted(model)
   y <- model.response(model.frame(model))
-  par(mfrow = c(1, 3))
-  plot(f, r, main = paste("Residuals vs Fitted", title), xlab = "Fitted", ylab = "Residuals")
-  abline(h = 0, lty = 2)
-  qqnorm(r, main = paste("Normal Q-Q", title)); qqline(r)
-  plot(f, y, main = paste("Response vs Fitted", title), xlab = "Fitted", ylab = "Response")
-  abline(0, 1, lty = 2); lines(lowess(f, y), col = "red", lwd = 2)
+  par(mfrow = c(1, 3), bg = "#FFFFFF")
+  plot(f, r, main = paste("Residuals vs Fitted", title), xlab = "Fitted", ylab = "Residuals", pch = 16, col = pt_col)
+  abline(h = 0, lty = 2, col = line_col)
+  qqnorm(r, main = paste("Normal Q-Q", title), pch = 16, col = pt_col); qqline(r, col = line_col)
+  plot(f, y, main = paste("Response vs Fitted", title), xlab = "Fitted", ylab = "Response", pch = 16, col = pt_col)
+  abline(0, 1, lty = 2); lines(lowess(f, y), col = line_col, lwd = 2)
   par(mfrow = c(1, 1))
-  dev.copy(png, file, width = 3000, height = 1100, res = 200)
+  dev.copy(png, file, width = 3000, height = 1100, res = 200, bg = "#FFFFFF")
   dev.off()
 }
 
 # Gives residuals vs each predictor
 resid_vs_pred_final <- function(model, data, title = "", file) {
   r <- resid(model)
-  par(mfrow = c(3, 3))
-  for (v in predictors) {
-    plot(data[[v]], r, main = paste("Residuals vs", v, title), xlab = v, ylab = "Residuals")
-    abline(h = 0, lty = 2)
+  par(mfrow = c(2, 2), bg = "#FFFFFF") # DONT FORGET TO CHANGE
+  for (v in predictors_final) {
+    plot(data[[v]], r, main = paste("Residuals vs", v, title), xlab = v, ylab = "Residuals", pch = 16, col = pt_col)
+    abline(h = 0, lty = 2, col = line_col)
   }
   par(mfrow = c(1, 1))
-  dev.copy(png, file, width = 3000, height = 3000, res = 200)
+  dev.copy(png, file, width = 3000, height = 3000, res = 200, bg = "#FFFFFF")
   dev.off()
 }
 ```
@@ -438,53 +443,53 @@ model_final  <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_L
         Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
 summary(model_final)
 
-diag_plots_final(model_final, "(final)", "res_norm_plots_final.png")
+diag_plots_final(model_final, "(final model)", "res_norm_plots_final.png")
 
-resid_vs_pred_final(model_final,  train, "(final)","resid_vs_pred_final.png")
+resid_vs_pred_final(model_final,  train, "(final model)","resid_vs_pred_final.png")
 
 # Pairwise scatterplots manually for each numerical predictor
 par(mfrow = c(4, 3), mar = c(4, 4, 2, 1))
 
 plot(x = train$Year_Built, y = train$Year_Remod_Add,
      main = "Year Remodelled vs Year Built",
-     xlab = "Year_Built", ylab = "Year_Remod_Add")
+     xlab = "Year_Built", ylab = "Year_Remod_Add", pch = 16, col = pt_col)
 
 plot(x = train$Year_Built, y = train$Gr_Liv_Area,
      main = "Above Ground Living Area vs Year Built",
-     xlab = "Year_Built", ylab = "Gr_Liv_Area")
+     xlab = "Year_Built", ylab = "Gr_Liv_Area", pch = 16, col = pt_col)
 
 plot(x = train$Year_Built, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Year Built",
-     xlab = "Year_Built", ylab = "Garage_Cars")
+     xlab = "Year_Built", ylab = "Garage_Cars", pch = 16, col = pt_col)
 
 plot(x = train$Year_Built, y = train$Log_Lot,
      main = "log(Lot Area) vs Year Built",
-     xlab = "Year_Built", ylab = "Log_Lot")
+     xlab = "Year_Built", ylab = "Log_Lot", pch = 16, col = pt_col)
 
 plot(x = train$Year_Remod_Add, y = train$Gr_Liv_Area,
      main = "Above Ground Living Area vs Year Remodelled",
-     xlab = "Year_Remod_Add", ylab = "Gr_Liv_Area")
+     xlab = "Year_Remod_Add", ylab = "Gr_Liv_Area", pch = 16, col = pt_col)
 
 plot(x = train$Year_Remod_Add, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Year Remodelled",
-     xlab = "Year_Remod_Add", ylab = "Garage_Cars")
+     xlab = "Year_Remod_Add", ylab = "Garage_Cars", pch = 16, col = pt_col)
 
 plot(x = train$Year_Remod_Add, y = train$Log_Lot,
      main = "log(Lot Area) vs Year Remodelled",
-     xlab = "Year_Remod_Add", ylab = "Log_Lot")
+     xlab = "Year_Remod_Add", ylab = "Log_Lot", pch = 16, col = pt_col)
 
 plot(x = train$Gr_Liv_Area, y = train$Garage_Cars,
      main = "Car capacity in Garage vs Above Ground Living Area",
-     xlab = "Gr_Liv_Area", ylab = "Garage_Cars")
+     xlab = "Gr_Liv_Area", ylab = "Garage_Cars", pch = 16, col = pt_col)
 
 plot(x = train$Gr_Liv_Area, y = train$Log_Lot,
      main = "log(Lot Area) vs Above Ground Living Area",
-     xlab = "Gr_Liv_Area", ylab = "Log_Lot")
+     xlab = "Gr_Liv_Area", ylab = "Log_Lot", pch = 16, col = pt_col)
 
 plot(x = train$Garage_Cars, y = train$Log_Lot,
-     pch = 16, cex = 0.5, col = rgb(0, 0, 0, 0.2),
+     # pch = 16, cex = 0.5, col = rgb(0, 0, 0, 0.2),
      main = "log(Lot Area) vs Car capacity in Garage",
-     xlab = "Garage_Cars", ylab = "Log_Lot")
+     xlab = "Garage_Cars", ylab = "Log_Lot", pch = 16, col = pt_col)
 dev.copy(png, "conditional_mean_predictor_final.png", width = 3600, height = 2700, res = 250)
 dev.off() 
 ````
@@ -495,34 +500,36 @@ CI    <- confint(model_final)
 
 kept_coefs <- c("Year_Built", "Gr_Liv_Area", "Garage_Cars", "Year_Remod_Add", 
                 "Log_Lot", "Central_AirY", 
-                "Overall_QualExcellent", "Bldg_TypeDuplex")
+                "Bldg_TypeDuplex")
+
+change <- c(1,         # Year_Built: per 1 year newer
+            1,         # Gr_Liv_Area: per extra 1 sq ft
+            1,         # Garage_Cars: per extra car
+            1,         # Year_Remod_Add: per 1 year more recent
+            log(1.01), # Log_Lot: per 1% larger lot
+            1,         # Central_AirY: yes vs no
+            1)         # Bldg_TypeDuplex: duplex vs single-family
 
 table_compact <- data.frame(
-  Estimate = coefficients[kept_coefs, "Estimate"],
-  # SE       = coefficients[kept_coefs, "Std. Error"],
-  # Lower_95_CI  = CI[kept_coefs, 1],
-  # Upper_95_CI  = CI[kept_coefs, 2],
-  p_value  =  ifelse(coefficients[kept_coefs, "Pr(>|t|)"] < 0.001, "<0.001",
-                    round(coefficients[kept_coefs, "Pr(>|t|)"], 3))
+  Change      = c("+1 year", "+1 sq ft", "+1 car", "+1 year",
+                  "+1% lot area", "Yes vs No", "Duplex vs single-family"),
+  Pct_change  = round(100 * (exp(coefficients[kept_coefs, "Estimate"] * change) - 1), 4),
+  # Lower_95_CI = round(100 * (exp(CI[kept_coefs, 1] * change) - 1), 4),
+  # Upper_95_CI = round(100 * (exp(CI[kept_coefs, 2] * change) - 1), 4),
+  p_value     = ifelse(coefficients[kept_coefs, "Pr(>|t|)"] < 0.001, "<0.001",
+                       round(coefficients[kept_coefs, "Pr(>|t|)"], 3))
 ) %>%
-  rename(# "Std. Err" = SE
-         # "Lower 95% CI" = Lower_95_CI, 
-         # "Upper 95% CI" = Upper_95_CI, 
-        )
-
-rownames(table_compact) <- c("Year built",
-                             "Living area slope (Average quality baseline)",
-                             "Garage capacity (cars)",
-                             "Year remodelled", "ln(Lot area) (ln(sq ft))", "Air Conditioning=yes", 
-                             "Quality=excellent (vs Average)", 
-                             "Building type=duplex (vs single-family)")
+  rename("% change in price" = Pct_change,
+         #"Lower 95% CI (%)"  = Lower_95_CI,
+         # "Upper 95% CI (%)"  = Upper_95_CI,
+         "p value"           = p_value)
 
 knitr::kable(table_compact, 
              format = "html", 
-             caption = "Selected coefficients for the final model, with their relative Standard Errors, Confidence Intervals, and p values",
+             caption = "Estimated % change in sale price for selected predictors, with p-values, holding all other predictors fixed (final model, training set).",
              align = "r"
              ) %>%
-              kable_styling(full_width = FALSE, position = "center") 
+              kable_styling(full_width = FALSE, position = "center")
 ```
 ## 8) PROBLEMATIC OBSERVATIONS (After Transformation)
 ```{r}
@@ -621,19 +628,25 @@ dev.off()
 
 ## 9) ANSWER THE RESEARCH QUESTION: living-area slope for each quality level
 ```{r}
+blues <- setNames(colorRampPalette(c("#A9C1E3", "#1F4E8C", "#0A1E3C"))(8),
+                  c("Fair_or_Worse", "Below_Average", "Average", "Above_Average",
+                    "Good", "Very_Good", "Excellent", "Very_Excellent"))
+
 # ORIGINAL MODEL
 ggplot(train, aes(x = Gr_Liv_Area, y = Sale_Price, colour = Overall_Qual)) +
   geom_point(alpha = 0.15, size = 0.6) +
   geom_smooth(method = "lm", se = FALSE, linewidth = 0.9) +
-  labs(x = "Above-ground living area (sq ft)", y = "Sale price", colour = "Overall quality")
+  labs(x = "Above-ground living area (sq ft)", y = "Sale price", colour = "Overall quality") +
+  scale_colour_manual(values = blues)
 
 # LOG SCALE (descriptive, other predictors not accounted)
 ggplot(train, aes(x = Gr_Liv_Area, y = Log_Price, colour = Overall_Qual)) +
   geom_point(alpha = 0.15, size = 0.6) +
   geom_smooth(method = "lm", se = FALSE, linewidth = 0.9) +
-  labs(x = "Above-ground living area (sq ft)", y = "ln(Sale price)", colour = "Overall quality")
+  labs(x = "Above-ground living area (sq ft)", y = "ln(Sale price)", colour = "Overall quality") +
+  scale_colour_manual(values = blues)
 
-# SLOPE OF LIVING AREA FOR EACH QUALITY LEVEL (from the final model)
+# SLOPE OF LIVING AREA FOR EACH QUALITY LEVEL (from the final model) (for training set)
 model_slopes <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot +
                      Neighborhood + Bldg_Type + Central_Air +
                      Overall_Qual + Overall_Qual:Gr_Liv_Area, data = train)
@@ -650,6 +663,30 @@ slope_table <- data.frame(Pct_per_100sqft = 100 * (exp(100 * slopes) - 1),
 knitr::kable(round(slope_table, 2),
              caption = "Estimated % change in sale price per extra 100 sq ft, by overall quality (final model)") %>%
   kable_styling(full_width = FALSE)
+slope_table$Quality <- sub(":Gr_Liv_Area", "", sub("Overall_Qual", "", rownames(slope_table)))
+
+slope_table$Quality <- factor(slope_table$Quality,
+  levels = c("Fair_or_Worse", "Below_Average", "Average", "Above_Average",
+             "Good", "Very_Good", "Excellent", "Very_Excellent"))
+
+ggplot(slope_table, aes(x = Quality, y = Pct_per_100sqft)) +
+  geom_point(size = 3, colour = "#1F4E8C") +
+  geom_errorbar(aes(ymin = Lower_95, ymax = Upper_95), width = 0.2, colour = "#1F4E8C") +
+  labs(x = "Overall quality", y = "% price increase per extra 100 sq ft",
+       title = "Value of extra living space by quality, controlling for other predictors") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+mod_add <- lm(Sale_Price ~ Gr_Liv_Area + Overall_Qual, data = train)  # match your actual formula
+train$fit_add <- predict(mod_add)
+
+
+ggplot(train, aes(Gr_Liv_Area, Sale_Price, colour = Overall_Qual)) +
+  geom_point(alpha = 0.15, size = 0.6) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 0.9) +              
+  geom_line(aes(y = fit_add), linetype = "dashed", linewidth = 0.7) +    
+  labs(x = "Above-ground living area (sq ft)", y = "Sale price", colour = "Overall quality",
+       caption = "Solid: separate slope per quality level. Dashed: additive model (common slope).") +
+  scale_colour_manual(values = blues)
 ```
 ## 10) MODEL VALIDATION (Module 10) 
 ```{r}
@@ -695,7 +732,7 @@ knitr::kable(valid_table, align = "lrr",
 ## 10.a) CHECK ASSUMPTIONS
 ```{r}
 diag_plots(model_test, "", "res_norm_plots_test.png")
-resid_vs_pred(model_test, test, "", "resid_vs_pred_test.png")
+resid_vs_pred_final(model_test, test, "", "resid_vs_pred_test.png")
 ```
 
 ## 10.b) CHECK PROBLEMATIC OBSERVATIONS (For test set)
@@ -837,6 +874,10 @@ model_test <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lot
 test_ok <- test[test$Neighborhood %in% train$Neighborhood &
                 test$Overall_Qual  %in% train$Overall_Qual, ]
 nrow(test) - nrow(test_ok)        # how many test houses were left out
+dropped <- anti_join(test, test_ok)   # rows in test but not in test_ok
+nrow(dropped) 
+table(dropped$Neighborhood)      # swap in whichever variable you filtered on
+
 
 fitted_all   <- predict(model_all,   newdata = ames)
 fitted_train <- predict(model_train, newdata = train)
@@ -865,18 +906,26 @@ sum(!keep)       # how many houses were left out of LOOCV
 # (leverage = 1), so it cannot be predicted when left out.
 
 # TABLE 
-mse_table <- data.frame(
-  Method     = c("Train/test split", "Train/test split", "LOOCV", "LOOCV"),
-  Measure    = c("Training MSE", "Test MSE (training model predicting test set)",
-                 "Full-data MSE", "LOOCV MSE"),
-  Value      = c("0.0186", "0.0204", "0.0191", "0.0200")
+adjr2_train <- summary(model_train)$adj.r.squared
+adjr2_test  <- summary(model_test)$adj.r.squared
+mse_train   <- mean((train$Log_Price - fitted_train)^2)
+mse_test    <- mean((test_ok$Log_Price - fitted_test)^2)
+mse_full    <- mean((ames$Log_Price - fitted_all)^2)
+
+valid_table <- data.frame(
+  # Method  = c("Train/test split", "Train/test split",
+              # "Train/test split", "Train/test split",
+              # "LOOCV", "LOOCV"),
+  Measure = c("Adjusted R² (training)", "Adjusted R² (test, refitted)",
+              "Training MSE", "Test MSE (training model predicting test set)",
+              "Full-data MSE", "LOOCV MSE"),
+  Value   = round(c(adjr2_train, adjr2_test, mse_train, mse_test, mse_full, CV_n), 4)
 )
 
-knitr::kable(mse_table, align = "llr",
-             caption = "Prediction error (MSE on the ln(Sale_Price) scale). Two test homes and one LOOCV home could not be predicted (only sales in their neighbourhood) and were excluded.") %>%
+knitr::kable(valid_table, align = "llr",
+             caption = "Model validation. MSE is on the ln(Sale_Price) scale. Two test homes and one LOOCV home could not be predicted (only sales in their neighbourhood) and were excluded.") %>%
   kable_styling(full_width = FALSE)
 
-# MAKE LOO PREDICTION ERROR HISTOGRAM
-
-
+worst <- order(rstandard(model_final))[1:15]
+table(train$Sale_Condition[worst])
 ```
