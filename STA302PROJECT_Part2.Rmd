@@ -1,11 +1,12 @@
 ## INSTALL LIBRARIES
 ```{r}
-install.packages("AmesHousing")
-install.packages("kableExtra")
-install.packages("knitr")
-install.packages("dplyr")
-install.packages("ggplot2")
-install.packages("car")
+# run once if needed
+# install.packages("AmesHousing")   
+# install.packages("kableExtra")
+# install.packages("knitr")
+# install.packages("dplyr")
+# install.packages("ggplot2")
+# install.packages("car")
 
 library(AmesHousing)
 library(kableExtra)
@@ -26,7 +27,7 @@ ames[ames$Gr_Liv_Area > 4000, c("Gr_Liv_Area", "Sale_Price", "Sale_Condition")]
 ames <- subset(ames, Gr_Liv_Area <= 4000)
 ames <- droplevels(ames)
 
-# Relevel from very poor to average
+# Set Average as the reference level
 ames$Overall_Qual <- relevel(ames$Overall_Qual, ref = "Average")
 print(table(ames$Overall_Qual))
 
@@ -203,6 +204,14 @@ model_log <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Lot_Area
 model_0.2 <- lm(Price_0.2 ~ Year_Built + Year_Remod_Add + Garage_Cars + Lot_Area + Neighborhood +
         Bldg_Type + Central_Air + Overall_Qual * Gr_Liv_Area, data = train)
 
+# Box-Cox on the response: suggests the power transformation to compare with ln
+bc_price <- boxCox(model_orig)
+bc_price$x[which.max(bc_price$y)]
+# ~0.3 on the training set (0.2 in Part 1 on the full data).
+# We compared ln with 0.2: diagnostics were similar, so we chose ln for its
+# percent-change interpretation.
+
+
 sum_orig <- summary(model_orig)
 coefs <- coef(sum_orig)                      # the coefficient table as a matrix
 round(coefs[!grepl("^Neighborhood", rownames(coefs)), ], 4)
@@ -376,10 +385,10 @@ model_noInt <- lm(Log_Price ~ Year_Built + Year_Remod_Add + Garage_Cars + Log_Lo
 cat("Anova test for the interaction term\n")
 print(anova(model_noInt, model_full)) # p < 0.0005603 -> interaction significant, keep it
 
-# For other predictors, no need to run partial f-tests since it would count as p-hacking, also it is supported by literature in our proposal.
+# For other predictors, no need to run partial f-tests since it would count as p-hacking
 # Year_Built had a VIF > 5, so justified 
 # Year_Remod_Add has multicollinearity with Year_Built, so justified
-# Neighborhood has 27 coefficients, so a partial F-test checked whether it justifies this complexity (overfitting concern), so justified
+# Neighborhood has 26 coefficients, so a partial F-test checked whether it justifies this complexity (overfitting concern), so justified
 # Interaction term is the key test bc of the research question, so justified
 
 # TABLE DISPLAYING PARTIAL F-TEST RESULTS
@@ -387,7 +396,7 @@ ftest_table <- data.frame(
   Term     = c("Year_Remod_Add", "Year_Built", "Neighborhood", "Overall_Qual × Gr_Liv_Area (interaction)"),
   Reason   = c("Multicollinearity with Year_Built",
                "VIF > 5",
-               "Many coefficients (27): tested to avoid overfitting",
+               "Many coefficients (26): tested to avoid overfitting",
                "Key test for the research question"),
   p_value  = c("< 2.2e-16", "< 2.2e-16", "< 2.2e-16", "0.00056"),
   Decision = c("Keep", "Keep", "Keep", "Keep")
