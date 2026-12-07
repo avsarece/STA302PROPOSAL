@@ -54,7 +54,14 @@ nrow(ames)
 nrow(train) # 1462 
 nrow(test) # 1463
 ```
-
+## EXPORT DATASETS
+```{r}
+# Export datasets as CSV for submission
+write.csv(make_ames(), "ames_original.csv", row.names = FALSE)   # raw data from AmesHousing
+write.csv(ames,  "ames_cleaned.csv", row.names = FALSE)          # after removing >4000 sq ft and merging quality levels
+write.csv(train, "ames_train.csv",   row.names = FALSE)          # training set used for model building
+write.csv(test,  "ames_test.csv",    row.names = FALSE)          # test set used for validation
+```
 
 ## 2) PROBLEMATIC OBSERVATIONS (Before Transformation, on training set)
 ```{r}
